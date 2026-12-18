@@ -1,0 +1,30 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    name: Swift and local runtime
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+      - run: swift test
+      - run: swift build -c release
+      - run: npm ci --prefix Runtime --ignore-scripts --omit=dev --no-audit --no-fund
+      - run: node --test Runtime/gateway.test.mjs
+      - run: python3 -m py_compile Runtime/mlx_server.py
+      - run: plutil -lint Resources/Info.plist
+      - run: bash -n scripts/bundle.sh && bash -n scripts/dependencies.sh
